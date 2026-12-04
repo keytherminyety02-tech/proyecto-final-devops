@@ -5,23 +5,56 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Tareas DevOps — ITLA</title>
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 640px; margin: 40px auto; padding: 0 16px; }
-    h1 { color: #1f3b63; }
-    form { display: flex; gap: 8px; } input { flex: 1; padding: 8px; } button { padding: 8px 14px; }
+    body {
+      font-family: system-ui, sans-serif;
+      background: #dbeefe;
+      color: #000;
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    main {
+      flex: 1;
+      width: 100%;
+      max-width: 640px;
+      margin: 40px auto;
+      padding: 24px;
+      box-sizing: border-box;
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+    }
+    h1 { color: #000; margin-top: 0; }
+    form { display: flex; gap: 8px; }
+    input { flex: 1; padding: 10px; border: 1px solid #9cc7ee; border-radius: 6px; font-size: 15px; }
+    form button { padding: 10px 16px; border: none; border-radius: 6px; background: #3b8fd9; color: #fff; font-size: 15px; cursor: pointer; }
+    form button:hover { background: #2f78b8; }
     ul { list-style: none; padding: 0; }
-    li { display: flex; align-items: center; justify-content: space-between; padding: 8px 4px; border-bottom: 1px solid #eee; }
+    li { display: flex; align-items: center; justify-content: space-between; padding: 10px 4px; border-bottom: 1px solid #e3eef9; }
     li span { cursor: pointer; flex: 1; }
     li.hecha span { text-decoration: line-through; color: #777; }
-    li button { padding: 2px 10px; border: 1px solid #d33; background: #fff; color: #d33; border-radius: 4px; cursor: pointer; }
+    li button { padding: 4px 10px; border: 1px solid #d33; background: #fff; color: #d33; border-radius: 4px; cursor: pointer; }
+    li button:hover { background: #d33; color: #fff; }
     #error { color: #b00; }
+    footer { text-align: center; padding: 16px; font-size: 14px; color: #000; }
+    footer strong { display: block; font-size: 15px; }
   </style>
 </head>
 <body>
-  <h1>Lista de tareas</h1>
-  <p id="aviso">Versión estática (GitHub Pages). Ejecuta <code>npm start</code> o el contenedor Docker para usar la API.</p>
-  <form id="f"><input id="t" placeholder="Nueva tarea" maxlength="200" required><button>Agregar</button></form>
-  <p id="error" hidden></p>
-  <ul id="l"></ul>
+  <main>
+    <h1>Lista de tareas</h1>
+    <p id="aviso">Versión estática (GitHub Pages). Ejecuta <code>npm start</code> o el contenedor Docker para usar la API.</p>
+    <form id="f"><input id="t" placeholder="Nueva tarea" maxlength="200" required><button>Agregar</button></form>
+    <p id="error" hidden></p>
+    <ul id="l"></ul>
+  </main>
+
+  <footer>
+    <strong>Keyther Minyety — 2025-1998</strong>
+    Proyecto Final · Electiva 1: Introducción a DevOps · ITLA
+  </footer>
+
   <script>
     const l = document.getElementById('l');
     const error = document.getElementById('error');
