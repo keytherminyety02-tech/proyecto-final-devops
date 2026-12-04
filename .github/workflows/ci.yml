@@ -34,14 +34,6 @@ jobs:
       - name: Pruebas unitarias e integración (con cobertura mínima)
         run: npm test
 
-      - name: Guardar reporte de cobertura
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: cobertura
-          path: coverage/
-          retention-days: 14
-
       - name: Construir imagen Docker
         run: docker build -t tareas-devops:prueba .
 
