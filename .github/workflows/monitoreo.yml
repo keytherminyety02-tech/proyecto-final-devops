@@ -1,0 +1,93 @@
+# Monitoreo: arranca la imagen publicada en ghcr.io, revisa salud y métricas,
+# guarda los logs y abre un Issue (alerta) si algo falla.
+name: Monitoreo
+
+on:
+  schedule:
+    - cron: '0 */6 * * *'
+  workflow_run:
+    workflows: [ "CI/CD" ]
+    types: [ completed ]
+    branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      simular_falla:
+        description: 'Detener la app antes del chequeo para probar la alerta'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  packages: read
+  issues: write
+
+jobs:
+  monitorear:
+    name: Chequeo de salud y métricas
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - name: Iniciar sesión en ghcr.io
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Iniciar la aplicación desde la imagen publicada
+        run: |
+          docker run -d --name tareas -p 3000:3000 ghcr.io/${{ github.repository }}:latest
+          for i in $(seq 1 30); do curl -fs http://localhost:3000/health > /dev/null && break; sleep 1; done
+
+      - name: Generar tráfico de prueba
+        run: |
+          curl -fs -X POST -H "Content-Type: application/json" -d '{"titulo":"Chequeo de monitoreo"}' http://localhost:3000/api/tareas
+          curl -fs http://localhost:3000/api/tareas
+
+      - name: Simular caída (solo para demostrar la alerta)
+        if: ${{ inputs.simular_falla }}
+        run: docker stop tareas
+
+      - name: Revisar salud y métricas
+        run: node scripts/monitor.js --una-vez
+        env:
+          MONITOR_URL: http://localhost:3000
+          MONITOR_UMBRAL_MS: 1000
+
+      - name: Resumen de métricas
+        if: always()
+        run: |
+          echo "## Métricas de la aplicación" >> "$GITHUB_STEP_SUMMARY"
+          echo '```json' >> "$GITHUB_STEP_SUMMARY"
+          curl -s http://localhost:3000/metrics >> "$GITHUB_STEP_SUMMARY" || echo '{"estado":"sin respuesta"}' >> "$GITHUB_STEP_SUMMARY"
+          echo '' >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Recolectar logs (logs centralizados)
+        if: always()
+        run: |
+          mkdir -p logs
+          docker logs tareas > logs/app.log 2>&1 || true
+
+      - name: Subir logs como artefacto
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-monitoreo-${{ github.run_number }}
+          path: logs/
+          retention-days: 30
+
+      - name: Alerta - abrir Issue si el chequeo falló
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create --repo "${{ github.repository }}" \
+            --title "Alerta de monitoreo: la aplicacion fallo el chequeo (#${{ github.run_number }})" \
+            --body "El monitoreo detecto un problema. Logs y detalle: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

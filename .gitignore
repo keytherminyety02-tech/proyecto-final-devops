@@ -5,3 +5,6 @@ package-lock.json
 # Base de datos local (se crea sola al ejecutar la app)
 data/
 *.db
+
+# Logs del monitor
+logs/

@@ -3,5 +3,9 @@ coverage
 .git
 .github
 tests
+scripts
+docs
+logs
 data
 *.db
+docker-compose.yml
