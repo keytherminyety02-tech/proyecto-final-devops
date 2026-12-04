@@ -1,3 +1,7 @@
 node_modules
 coverage
 .git
+.github
+tests
+data
+*.db

@@ -6,35 +6,72 @@
   <title>Tareas DevOps — ITLA</title>
   <style>
     body { font-family: system-ui, sans-serif; max-width: 640px; margin: 40px auto; padding: 0 16px; }
-    h1 { color: #1f3b63; } li.hecha { text-decoration: line-through; color: #777; }
+    h1 { color: #1f3b63; }
     form { display: flex; gap: 8px; } input { flex: 1; padding: 8px; } button { padding: 8px 14px; }
+    ul { list-style: none; padding: 0; }
+    li { display: flex; align-items: center; justify-content: space-between; padding: 8px 4px; border-bottom: 1px solid #eee; }
+    li span { cursor: pointer; flex: 1; }
+    li.hecha span { text-decoration: line-through; color: #777; }
+    li button { padding: 2px 10px; border: 1px solid #d33; background: #fff; color: #d33; border-radius: 4px; cursor: pointer; }
+    #error { color: #b00; }
   </style>
 </head>
 <body>
   <h1>Lista de tareas</h1>
-  <p id="aviso">Versión estática (GitHub Pages). Ejecuta <code>npm start</code> para usar la API.</p>
-  <form id="f"><input id="t" placeholder="Nueva tarea" required><button>Agregar</button></form>
+  <p id="aviso">Versión estática (GitHub Pages). Ejecuta <code>npm start</code> o el contenedor Docker para usar la API.</p>
+  <form id="f"><input id="t" placeholder="Nueva tarea" maxlength="200" required><button>Agregar</button></form>
+  <p id="error" hidden></p>
   <ul id="l"></ul>
   <script>
     const l = document.getElementById('l');
+    const error = document.getElementById('error');
+
+    function mostrarError(texto) {
+      error.textContent = texto;
+      error.hidden = !texto;
+    }
+
     async function cargar() {
       try {
-        const r = await fetch('/api/tareas'); if (!r.ok) throw 0;
+        const r = await fetch('api/tareas'); if (!r.ok) throw 0;
         document.getElementById('aviso').hidden = true;
         l.innerHTML = '';
         (await r.json()).forEach(t => {
-          const li = document.createElement('li'); li.textContent = t.titulo;
+          const li = document.createElement('li');
           if (t.completada) li.className = 'hecha';
-          li.onclick = async () => { await fetch('/api/tareas/' + t.id, { method: 'PATCH' }); cargar(); };
+
+          const texto = document.createElement('span');
+          texto.textContent = t.titulo;
+          texto.title = 'Clic para marcar como hecha';
+          texto.onclick = async () => { await fetch('api/tareas/' + t.id, { method: 'PATCH' }); cargar(); };
+
+          const borrar = document.createElement('button');
+          borrar.textContent = 'Eliminar';
+          borrar.onclick = async () => { await fetch('api/tareas/' + t.id, { method: 'DELETE' }); cargar(); };
+
+          li.append(texto, borrar);
           l.appendChild(li);
         });
       } catch (e) { /* sin API: modo estático */ }
     }
+
     document.getElementById('f').onsubmit = async e => {
       e.preventDefault();
-      await fetch('/api/tareas', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ titulo: document.getElementById('t').value }) });
-      document.getElementById('t').value = ''; cargar();
+      const r = await fetch('api/tareas', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ titulo: document.getElementById('t').value })
+      }).catch(() => null);
+      if (r && !r.ok) {
+        const cuerpo = await r.json().catch(() => ({}));
+        mostrarError(cuerpo.error || 'No se pudo guardar la tarea');
+        return;
+      }
+      mostrarError('');
+      document.getElementById('t').value = '';
+      cargar();
     };
+
     cargar();
   </script>
 </body>
