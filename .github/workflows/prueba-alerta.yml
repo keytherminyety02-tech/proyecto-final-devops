@@ -1,0 +1,66 @@
+# Prueba de alerta: arranca la app, la detiene a propósito y comprueba que el monitoreo
+# detecta la caída y abre un Issue de alerta. Se ejecuta solo a mano (Run workflow).
+name: Prueba de alerta
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+  issues: write
+
+jobs:
+  simular-caida:
+    name: Simular caída y alertar
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - name: Iniciar sesión en ghcr.io
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Iniciar la aplicación desde la imagen publicada
+        run: |
+          docker run -d --name tareas -p 3000:3000 ghcr.io/${{ github.repository }}:latest
+          for i in $(seq 1 30); do curl -fs http://localhost:3000/health > /dev/null && break; sleep 1; done
+          curl -fs http://localhost:3000/health
+
+      - name: Detener la aplicación (caída simulada)
+        run: docker stop tareas
+
+      - name: Revisar salud y métricas (debe fallar)
+        run: node scripts/monitor.js --una-vez
+        env:
+          MONITOR_URL: http://localhost:3000
+
+      - name: Recolectar logs
+        if: always()
+        run: |
+          mkdir -p logs
+          docker logs tareas > logs/app.log 2>&1 || true
+
+      - name: Subir logs como artefacto
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-prueba-alerta-${{ github.run_number }}
+          path: logs/
+          retention-days: 30
+
+      - name: Alerta - abrir Issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create --repo "${{ github.repository }}" \
+            --title "Alerta de monitoreo: la aplicacion no responde (prueba #${{ github.run_number }})" \
+            --body "El monitoreo detecto que la aplicacion no responde. Logs y detalle: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
