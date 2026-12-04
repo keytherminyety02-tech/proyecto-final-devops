@@ -12,9 +12,12 @@ on:
   workflow_dispatch:
     inputs:
       simular_falla:
-        description: 'Detener la app antes del chequeo para probar la alerta'
-        type: boolean
-        default: false
+        description: 'Simular caida para probar la alerta'
+        type: choice
+        options:
+          - 'no'
+          - 'si'
+        default: 'no'
 
 permissions:
   contents: read
@@ -51,7 +54,7 @@ jobs:
           curl -fs http://localhost:3000/api/tareas
 
       - name: Simular caída (solo para demostrar la alerta)
-        if: ${{ inputs.simular_falla }}
+        if: github.event.inputs.simular_falla == 'si'
         run: docker stop tareas
 
       - name: Revisar salud y métricas
